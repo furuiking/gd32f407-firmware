@@ -35,6 +35,8 @@
 │   ├── Startup/                  # GCC 启动文件（Keil 用 CMSIS 下的厂商启动文件）
 │   └── project/                  # Keil 工程与 GCC 链接脚本
 ├── Bootloader/                   # Bootloader（结构与 APP 对称）
+├── Common/                       # RS485 十六进制编解码与 CRC16（纯 C 头文件）
+├── tests/                        # 主机单元测试
 ├── docs/                         # 协议文档、架构说明
 ├── Makefile                      # GNU Arm Embedded 构建
 └── .github/workflows/build.yml   # CI：编译 APP + Bootloader 并上传产物
@@ -56,6 +58,7 @@ sudo apt-get install gcc-arm-none-eabi make     # 或使用 xPack / Arm 官方�
 make                # 编译 APP 与 Bootloader，输出 elf/hex/bin 到 build/
 make app            # 只编译 APP
 make boot           # 只编译 Bootloader
+make test           # 用主机 GCC 测试协议编解码，无需交叉工具链或开发板
 make size           # 查看各段大小
 make clean
 ```
@@ -131,7 +134,7 @@ Bootloader 由 8816 B 变为 9136 B（+320 B）——增量来自字编程回读
 * **Keil 工程当前使用 `-O0`**（`<Optim>1</Optim>`）。切换到 `-O1/-O2` 后需要重新验证实机行为。
 * **报警文本 `%.2f` 会引入约 11.6 KB 的浮点格式化代码**（实测：带 `-u _printf_float` 时 APP `.text` 40528 B，去掉后 28944 B）。若在意这 9% 的 Flash，可把报警文本改为整数定点格式化。
 * **备份区 `0x08031000`（128 KB）尚未使用**，可作为“升级失败回滚”的目标区。
-* 仓库没有单元测试与硬件在环测试，逻辑改动（尤其是 Flash 编程、低功耗、IAP 时序）需要上机复测。
+* 主机测试覆盖共享的 RS485 编解码和 CRC16，支持用 `make test HOSTCC=clang` 切换主机编译器。Flash 编程、低功耗和 IAP 时序仍需上机复测。
 * 固件里的标识符沿用原工程的拼音命名（`Xieyi_Chuli`、`Yanshi` 等），为保持与比赛模板一致未做重命名。
 
 ## 许可
