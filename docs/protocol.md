@@ -123,7 +123,7 @@ Bootloader 只实现其中与升级相关的命令。物理层为 RS485 半双�
 
 ## 4. 上位机示例
 
-设置设备地址为 0x0008 并开启 CH0 自动上报（十六进制文本，含计算好的 CRC）：
+将设备地址设为 0x0008，再开启自动上报（十六进制文本，含计算好的 CRC）：
 
 ```python
 import struct
@@ -138,6 +138,6 @@ def build(dev_id, cmd, payload=b"", version=0x02):
     frame = body + struct.pack(">HH", crc, 0xB6A5)
     return frame.hex().upper().encode()          # 线上传输的是 ASCII 文本
 
-print(build(0x0008, 0x0302))                     # AUTO_START
 print(build(0x0008, 0x01A1, struct.pack(">H", 8)))  # SET_ID = 8
+print(build(0x0008, 0x0302))                       # AUTO_START
 ```

@@ -14,6 +14,7 @@
 #      OPT=-O2                       optimisation flags
 # ============================================================================
 
+HOSTCC   ?= gcc
 CROSS    ?= arm-none-eabi-
 CC       := $(CROSS)gcc
 OBJCOPY  := $(CROSS)objcopy
@@ -176,7 +177,7 @@ $(foreach s,$(APP_SRC),$(eval $(call APP_C_RULE,$(s))))
 $(foreach s,$(BOOT_SRC),$(eval $(call BOOT_C_RULE,$(s))))
 
 # --------------------------------------------------------------------- rules
-.PHONY: all app boot hex bin size clean help
+.PHONY: all app boot hex bin size clean help test
 
 all: app boot
 
@@ -217,11 +218,15 @@ size: all
 	@echo "=== $(BOOT_NAME) ==="
 	@$(SIZE) $(BOOT_ELF)
 
+test: | $(BDIR)
+	$(HOSTCC) -std=c99 -Wall -Wextra -Werror -O2 tests/test_rs485_codec.c -o $(BDIR)/test_rs485_codec
+	./$(BDIR)/test_rs485_codec
+
 clean:
 	@$(call RMDIR,$(BDIR))
 
 help:
-	@echo "make [all|app|boot|hex|bin|size|clean]"
+	@echo "make [all|app|boot|hex|bin|size|test|clean]"
 	@echo "  CROSS=<prefix>   toolchain prefix (default arm-none-eabi-)"
 	@echo "  OPT=<flags>      optimisation flags (default -O2)"
 

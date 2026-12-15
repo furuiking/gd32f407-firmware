@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test RS485 codec on host
+        run: make test
+
       - name: Install toolchain
         run: |
           sudo apt-get update

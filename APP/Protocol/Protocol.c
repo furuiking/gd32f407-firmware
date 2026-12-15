@@ -1,4 +1,5 @@
 #include "Head.h"
+#include "../../Common/rs485_codec.h"
 
 #define PROTO_START                  0xA5B6U
 #define PROTO_END                    0xB6A5U
@@ -340,53 +341,6 @@ static void Canshu_Duqu(void)
     }
 }
 
-static uint8_t hex_value(uint8_t ch)
-{
-    if((ch >= '0') && (ch <= '9')) return ch - '0';
-    if((ch >= 'A') && (ch <= 'F')) return ch - 'A' + 10U;
-    if((ch >= 'a') && (ch <= 'f')) return ch - 'a' + 10U;
-    return 0xFFU;
-}
-
-static char hex_char(uint8_t val)
-{
-    val &= 0x0FU;
-    return (val < 10U) ? (char)('0' + val) : (char)('A' + val - 10U);
-}
-
-static uint8_t ascii_to_bytes(const volatile uint8_t *ascii, uint16_t ascii_len, uint8_t *out, uint16_t out_cap, uint16_t *out_len)
-{
-    uint16_t i;
-    uint8_t h, l;
-
-    if((ascii_len & 1U) != 0U) return 0U;
-    *out_len = ascii_len / 2U;
-    if(*out_len > out_cap) return 0U;
-    for(i = 0U; i < *out_len; i++) {
-        h = hex_value(ascii[i * 2U]);
-        l = hex_value(ascii[i * 2U + 1U]);
-        if((h > 0x0FU) || (l > 0x0FU)) return 0U;
-        out[i] = (uint8_t)((h << 4U) | l);
-    }
-    return 1U;
-}
-
-static uint16_t crc16_modbus(const uint8_t *data, uint16_t len)
-{
-    uint16_t crc = 0xFFFFU;
-    uint16_t i;
-    uint8_t j;
-
-    for(i = 0U; i < len; i++) {
-        crc ^= data[i];
-        for(j = 0U; j < 8U; j++) {
-            if((crc & 0x0001U) != 0U) crc = (crc >> 1U) ^ 0xA001U;
-            else crc >>= 1U;
-        }
-    }
-    return crc;
-}
-
 /* 十六进制文本分块发送：一段最多 63 字节 -> 126 个字符 + '\0' */
 #define PROTO_ASCII_CHUNK             63U
 
@@ -404,8 +358,8 @@ static void bytes_to_ascii_send(const uint8_t *data, uint16_t len)
         rest = (uint16_t)(len - i);
         chunk = (rest > PROTO_ASCII_CHUNK) ? PROTO_ASCII_CHUNK : rest;
         for(n = 0U; n < chunk; n++) {
-            out[n * 2U] = hex_char((uint8_t)(data[i + n] >> 4U));
-            out[n * 2U + 1U] = hex_char(data[i + n]);
+            out[n * 2U] = rs485_hex_char((uint8_t)(data[i + n] >> 4U));
+            out[n * 2U + 1U] = rs485_hex_char(data[i + n]);
         }
         out[chunk * 2U] = '\0';
         RS485_SendString(out);
@@ -544,7 +498,7 @@ static void protocol_send(uint16_t id, uint8_t type, uint16_t cmd, const uint8_t
         memcpy(&frame[idx], payload, len);
         idx += len;
     }
-    crc = crc16_modbus(frame, idx);
+    crc = rs485_crc16_modbus(frame, idx);
     put_u16(frame, &idx, crc);
     put_u16(frame, &idx, PROTO_END);
     bytes_to_ascii_send(frame, idx);
@@ -807,7 +761,7 @@ static void process_frame(const uint8_t *frame, uint16_t len)
     if(frame[8] != PROTO_VERSION) { protocol_error(proto_cfg.device_id); return; }
     if(len != (uint16_t)(13U + payload_len)) { protocol_error(proto_cfg.device_id); return; }
     crc_recv = get_u16(&frame[9U + payload_len]);
-    crc_calc = crc16_modbus(frame, (uint16_t)(9U + payload_len));
+    crc_calc = rs485_crc16_modbus(frame, (uint16_t)(9U + payload_len));
     end = get_u16(&frame[11U + payload_len]);
     if(end != PROTO_END) { protocol_error(proto_cfg.device_id); return; }
     if(crc_recv != crc_calc) { protocol_error(proto_cfg.device_id); return; }
@@ -842,7 +796,7 @@ void Xieyi_Chuli(void)
            保证 rx_done 标志与缓冲内容一致。 */
         __disable_irq();
         len = (uint16_t)strlen((const char *)rs485_rx_buf);
-        if(ascii_to_bytes(rs485_rx_buf, len, frame, sizeof(frame), &frame_len) != 0U) decoded = 1U;
+        if(rs485_decode_hex(rs485_rx_buf, len, frame, sizeof(frame), &frame_len) != 0U) decoded = 1U;
         rs485_rx_done = 0U;
         __enable_irq();
 
